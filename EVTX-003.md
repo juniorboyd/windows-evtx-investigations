@@ -9,7 +9,7 @@
 | Date of analysis | 2026-12-16 |
 | Sample source repo | https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES |
 | Sample path in repo | `Persistence/Network_Service_Guest_added_to_admins_4732.evtx` |
-| Local file path | `/home/claude/work/evtx-src/Persistence/Network_Service_Guest_added_to_admins_4732.evtx` (Linux analysis workspace) |
+| Local file path | `samples/Persistence/Network_Service_Guest_added_to_admins_4732.evtx` |
 | SHA-256 of sample | `9619b9d9d7bb8a277080167ff639fd9162e3d88d61d674cf1606beadce17ea5a` (`sha256sum`) |
 | Log channel(s) | `Security` (2 records, RecordID 191029-191030) |
 | Host name(s) in log | `MSEDGEWIN10` |
@@ -38,7 +38,7 @@ On host `MSEDGEWIN10` on 2019-09-22 between 11:22 and 11:23 UTC, the user accoun
 **Hayabusa command used:**
 
 ```bash
-./hayabusa dfir-timeline -f "/home/claude/work/evtx-src/Persistence/Network_Service_Guest_added_to_admins_4732.evtx" -o out/EVTX-003.csv -w -p verbose -U -C -s -K -H out/EVTX-003.html
+./hayabusa dfir-timeline -f "samples/Persistence/Network_Service_Guest_added_to_admins_4732.evtx" -o out/EVTX-003.csv -w -p verbose -U -C -s -K -H out/EVTX-003.html
 ```
 
 **Limitations:**

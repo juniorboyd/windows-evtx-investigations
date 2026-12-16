@@ -9,7 +9,7 @@
 | Date of analysis | 2026-12-16 |
 | Sample source repo | https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES |
 | Sample path in repo | `Credential Access/sysmon_10_1_memdump_comsvcs_minidump.evtx` |
-| Local file path | `/home/claude/work/evtx-src/Credential Access/sysmon_10_1_memdump_comsvcs_minidump.evtx` (Linux analysis workspace) |
+| Local file path | `samples/Credential Access/sysmon_10_1_memdump_comsvcs_minidump.evtx` |
 | SHA-256 of sample | `d1bf591cabf7d21f49936150bfaf433da7665211ba3fd00bc806f4912a6f96b4` (`sha256sum`) |
 | Log channel(s) | `Microsoft-Windows-Sysmon/Operational` (6 records, RecordID 32151-32156) |
 | Host name(s) in log | `MSEDGEWIN10` |
@@ -38,7 +38,7 @@ On host `MSEDGEWIN10` on 2019-08-30 at 12:54 UTC, the user account `IEUser` ran 
 **Hayabusa command used** (run from a folder containing the binary, `config/` and `rules/` -> hayabusa-rules clone):
 
 ```bash
-./hayabusa dfir-timeline -f "/home/claude/work/evtx-src/Credential Access/sysmon_10_1_memdump_comsvcs_minidump.evtx" -o out/EVTX-001.csv -w -p verbose -U -C -s -K -H out/EVTX-001.html
+./hayabusa dfir-timeline -f "samples/Credential Access/sysmon_10_1_memdump_comsvcs_minidump.evtx" -o out/EVTX-001.csv -w -p verbose -U -C -s -K -H out/EVTX-001.html
 ```
 
 **Limitations:**

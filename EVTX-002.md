@@ -9,7 +9,7 @@
 | Date of analysis | 2026-12-16 |
 | Sample source repo | https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES |
 | Sample path in repo | `Lateral Movement/LM_sysmon_psexec_smb_meterpreter.evtx` |
-| Local file path | `/home/claude/work/evtx-src/Lateral Movement/LM_sysmon_psexec_smb_meterpreter.evtx` (Linux analysis workspace) |
+| Local file path | `samples/Lateral Movement/LM_sysmon_psexec_smb_meterpreter.evtx` |
 | SHA-256 of sample | `18ffdda9c24e593d6b1414b6e05c7f7a5dbffb8588a387c165431b61ab52d76f` (`sha256sum`) |
 | Log channel(s) | `Microsoft-Windows-Sysmon/Operational` (10 records, RecordID 9804-9813) |
 | Host name(s) in log | `IEWIN7` (IP `10.0.2.18`) |
@@ -39,7 +39,7 @@ On 2019-04-30 at 20:26 UTC, host `IEWIN7` (10.0.2.18) received an SMB (file-shar
 **Hayabusa command used:**
 
 ```bash
-./hayabusa dfir-timeline -f "/home/claude/work/evtx-src/Lateral Movement/LM_sysmon_psexec_smb_meterpreter.evtx" -o out/EVTX-002.csv -w -p verbose -U -C -s -K -H out/EVTX-002.html
+./hayabusa dfir-timeline -f "samples/Lateral Movement/LM_sysmon_psexec_smb_meterpreter.evtx" -o out/EVTX-002.csv -w -p verbose -U -C -s -K -H out/EVTX-002.html
 ```
 
 **Limitations:**
