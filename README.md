@@ -1,82 +1,83 @@
-# Windows Event Log Investigations
+# การสืบสวน Windows Event Log (Windows Event Log Investigations)
 
-Three investigations of recorded Windows attack logs (EVTX), each covering a different MITRE ATT&CK tactic. For each one I ran an automated Sigma-based scan (Hayabusa), parsed every raw event, built a UTC timeline, checked the key events against the raw XML, and wrote an incident-style report.
+🇬🇧 [English version](README.en.md)
 
-> Analysis performed with AI assistance (Claude), reviewed by the repository owner.
+สืบสวน log การโจมตี Windows ที่บันทึกไว้แล้ว (ไฟล์ EVTX) จำนวน 3 กรณี แต่ละกรณีเป็น MITRE ATT&CK tactic ที่ต่างกัน ทุกกรณีสแกนด้วย Hayabusa (ตรวจจับด้วยกฎ Sigma) อ่าน event ดิบทุกรายการ สร้างไทม์ไลน์เวลา UTC ตรวจ event สำคัญเทียบกับ XML ดิบ แล้วเขียนรายงานแบบ incident report
 
-> Thai step-by-step guide: [GUIDE-TH.md](GUIDE-TH.md) | Report template: [TEMPLATE.md](TEMPLATE.md)
+> วิเคราะห์โดยมี AI (Claude) ช่วย และผ่านการรีวิวโดยเจ้าของ repository
 
-## Purpose
+> คู่มือทำทีละขั้นตอน: [GUIDE-TH.md](GUIDE-TH.md) | แม่แบบรายงาน: [TEMPLATE.md](TEMPLATE.md)
 
-- Practise the core tier-1 SOC workflow: **alert -> triage -> verify -> timeline -> report**.
-- Show that I can explain **why** an event is malicious and **how** I verified it, rather than just repeating what a tool reported.
-- Become familiar with the Windows Security, System and Sysmon Event IDs used in real detections.
+## สรุปผล 3 กรณี
 
-## Data Source
+| ID | Tactic | Technique | ผลตัดสิน | ความรุนแรง | รายงาน |
+|---|---|---|---|---|---|
+| EVTX-001 | Credential Access | T1003.001 LSASS Memory | True Positive (ใช้เทคนิคจริง แต่เป้าหมายที่ถูก dump คือ `notepad.exe` ไม่ใช่ LSASS) | High | [EVTX-001.md](EVTX-001.md) |
+| EVTX-002 | Lateral Movement | T1021.002 SMB/Windows Admin Shares | True Positive | Critical | [EVTX-002.md](EVTX-002.md) |
+| EVTX-003 | Persistence | T1098.007 Additional Local or Domain Groups | True Positive | High | [EVTX-003.md](EVTX-003.md) |
 
-Public, pre-recorded attack logs from [sbousseaden/EVTX-ATTACK-SAMPLES](https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES) (organised by ATT&CK tactic). No live malware was run; the files are only event logs. Host and user names in the logs come from the sample author's lab environment.
+**ประเด็นสำคัญของแต่ละกรณี**
 
-## Tools
+- **EVTX-001:** `IEUser` รันสคริปต์ `c:\ProgramData\memdump.vbs` ซึ่งเรียก `rundll32 comsvcs.dll, MiniDump 4868 C:\Windows\System32\notepad.bin full` ผ่าน WMI ใน Sysmon Event 10 เห็นการเข้าถึง `notepad.exe` ด้วยสิทธิ์ `GrantedAccess 0x001fffff` และมี comsvcs/dbgcore ใน CallTrace Hayabusa แจ้งเตือน 11 รายการ (high 3 รายการ รวมถึง "Process Memory Dump Via Comsvcs.DLL") **บทเรียน:** ต้องอ่าน `TargetImage` เสมอ ไม่เชื่อชื่อไฟล์ กฎที่เจาะจง LSASS จึงไม่แจ้งเตือน ซึ่งถูกต้องแล้ว
+- **EVTX-002:** เชื่อมต่อ SMB จาก `10.0.2.19` → สร้าง service ชื่อ `hello` ที่มี `ImagePath` เป็น PowerShell แบบเข้ารหัส → `services.exe` → `cmd.exe` → `powershell.exe` ด้วยสิทธิ์ SYSTEM → เชื่อมต่อออกไปที่ `10.0.2.19:4444` shellcode ที่ถอดรหัสแล้วมี IP และพอร์ตเดียวกันฝังอยู่ และ service ถูกปิดใช้งานหลังจากนั้นราว 1.2 วินาที Hayabusa แจ้งเตือน 36 รายการ (high 11 รายการ) **บทเรียน:** การเชื่อมต่อกลับหาผู้โจมตี (C2) ซึ่งเป็นหลักฐานชี้ขาด กลับถูกจัดเป็นแค่ระดับ informational
+- **EVTX-003:** `IEUser` (LogonId `0x27a10f`) เพิ่มบัญชี Guest ในตัว (RID 501) และ NETWORK SERVICE (`S-1-5-20`) เข้ากลุ่ม Administrators ห่างกัน 74 วินาที (Event 4732) Hayabusa แจ้งเตือน high 2 รายการ "User Added To Local Admin Grp" **บทเรียน:** การอ่านค่า `MemberSid` คือสิ่งที่ทำให้เห็นชัดว่าเป็นการกระทำที่เป็นอันตราย
 
-| Tool | Purpose |
+## เป้าหมาย
+
+- ฝึกขั้นตอนหลักของงาน SOC Tier 1: **แจ้งเตือน → คัดกรอง → ยืนยัน → สร้างไทม์ไลน์ → เขียนรายงาน**
+- แสดงว่าอธิบายได้ว่า **ทำไม** event นั้นอันตราย และ **ยืนยันอย่างไร** ไม่ใช่แค่พูดตามที่เครื่องมือแจ้ง
+- ทำความรู้จัก Event ID ของ Windows Security, System และ Sysmon ที่ใช้ตรวจจับในงานจริง
+
+## แหล่งข้อมูล
+
+log การโจมตีที่บันทึกไว้แล้วและเปิดเป็นสาธารณะจาก [sbousseaden/EVTX-ATTACK-SAMPLES](https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES) (จัดหมวดตาม ATT&CK tactic) ไม่มีการรันมัลแวร์จริง ไฟล์เป็นแค่ event log ชื่อเครื่องและชื่อผู้ใช้ใน log มาจากแล็บของผู้สร้างตัวอย่าง
+
+## เครื่องมือที่ใช้
+
+| เครื่องมือ | ใช้ทำอะไร |
 |---|---|
-| [Hayabusa](https://github.com/Yamato-Security/hayabusa) (Yamato Security) v4.5.2, rules from [hayabusa-rules](https://github.com/Yamato-Security/hayabusa-rules) (commit `f7f5fa9`, 2026-12-15) | Scans EVTX with Sigma-based rules and produces a CSV timeline (`dfir-timeline`) plus an HTML summary |
-| [python-evtx](https://github.com/williballenthin/python-evtx) | Parsing every record of each EVTX to raw XML to verify Hayabusa alerts and build the timeline |
-| Python (`csv`, `base64`, `gzip`) | Reviewing the Hayabusa CSV; statically decoding an encoded PowerShell payload (never executed) |
-| `sha256sum` | Hashing evidence files |
+| [Hayabusa](https://github.com/Yamato-Security/hayabusa) v4.5.2 พร้อมกฎจาก [hayabusa-rules](https://github.com/Yamato-Security/hayabusa-rules) (commit `f7f5fa9`, 2026-12-15) | สแกน EVTX ด้วยกฎ Sigma สร้างไทม์ไลน์ CSV (`dfir-timeline`) และสรุปเป็น HTML |
+| [python-evtx](https://github.com/williballenthin/python-evtx) | แปลงทุก event ใน EVTX เป็น XML ดิบ เพื่อยืนยันผลของ Hayabusa และสร้างไทม์ไลน์ |
+| Python (`csv`, `base64`, `gzip`) | อ่านผล CSV ของ Hayabusa และถอดรหัส PowerShell payload แบบ static (ไม่ได้รัน) |
+| `sha256sum` | คำนวณ hash ของไฟล์หลักฐาน |
 
-For the cases in this repo the analysis was done on Linux: Hayabusa 4.5.2 was built from source (`cargo build --release`) because the release binary could not be downloaded in that environment. The local toolchain was rustc 1.97 (the project declares 1.99), so the build used `--ignore-rust-version` and a one-line compatibility change in the `ys-e01-parser` dependency (E01 disk-image support, not used for EVTX). Rules and detection logic were not modified. [Timeline Explorer](https://ericzimmerman.github.io/) and Windows Event Viewer (the Windows workflow described in [GUIDE-TH.md](GUIDE-TH.md)) were **not** used for these reports; the equivalent checks were done on the raw XML from python-evtx.
+**หมายเหตุ:** รายงานใน repo นี้วิเคราะห์บน Linux โดย build Hayabusa 4.5.2 จาก source (`cargo build --release`) เพราะดาวน์โหลดตัวโปรแกรมสำเร็จรูปไม่ได้ เครื่องมี rustc 1.97 (โปรเจคต้องการ 1.99) จึงใช้ `--ignore-rust-version` และแก้โค้ด 1 บรรทัดใน dependency `ys-e01-parser` (ส่วนรองรับไฟล์ disk image E01 ซึ่งไม่ได้ใช้กับ EVTX) ไม่ได้แก้กฎหรือตรรกะการตรวจจับใดๆ **ไม่ได้ใช้** [Timeline Explorer](https://ericzimmerman.github.io/) และ Windows Event Viewer (ขั้นตอนบน Windows ใน [GUIDE-TH.md](GUIDE-TH.md)) แต่ตรวจสอบแบบเดียวกันจาก XML ดิบของ python-evtx แทน
 
-## Methodology
+## ขั้นตอนการวิเคราะห์
 
-1. **Acquire:** download one sample per case and record its SHA-256 hash (`sha256sum`).
-2. **Scan:** clone the latest hayabusa-rules, then
+1. **เก็บตัวอย่าง:** ดาวน์โหลดตัวอย่างกรณีละ 1 ไฟล์ และบันทึก SHA-256 (`sha256sum`)
+2. **สแกน:** ดึงกฎ hayabusa-rules ล่าสุด แล้วรัน
    `hayabusa dfir-timeline -f <sample.evtx> -o <case>.csv -w -p verbose -U -C -s -K -H <case>.html`
-3. **Triage:** review the CSV sorted by `Timestamp`, high/medium levels first, grouped by `RuleTitle`, reading `Details` and `RuleFile`.
-4. **Verify:** parse every record of the same EVTX with python-evtx, match Hayabusa `RecordID` to `EventRecordID`, and confirm the key fields in the raw XML (on Windows, the same check can be done in Event Viewer XML view, see GUIDE-TH.md).
-5. **Reconstruct:** build a UTC timeline (Sysmon `UtcTime` / `TimeCreated`) that links process, network, registry and account events.
-6. **Analyse:** compare against normal behaviour, consider benign explanations, and record a verdict and confidence level.
-7. **Report:** add detection opportunities, a recommended response, and lessons learned using [TEMPLATE.md](TEMPLATE.md).
+3. **คัดกรอง:** อ่าน CSV เรียงตาม `Timestamp` ดูระดับ high/medium ก่อน จัดกลุ่มตาม `RuleTitle` แล้วอ่าน `Details` และ `RuleFile`
+4. **ยืนยัน:** แปลงทุก event ของไฟล์เดียวกันด้วย python-evtx จับคู่ `RecordID` ของ Hayabusa กับ `EventRecordID` แล้วยืนยันค่าสำคัญใน XML ดิบ (บน Windows ทำได้ใน Event Viewer มุมมอง XML ดู GUIDE-TH.md)
+5. **สร้างไทม์ไลน์:** เรียงเวลา UTC (`UtcTime` ของ Sysmon / `TimeCreated`) เชื่อม event ของ process, เครือข่าย, registry และบัญชีผู้ใช้เข้าด้วยกัน
+6. **วิเคราะห์:** เทียบกับพฤติกรรมปกติ พิจารณาคำอธิบายที่ไม่เป็นอันตราย แล้วบันทึกผลตัดสินและระดับความมั่นใจ
+7. **เขียนรายงาน:** เพิ่มโอกาสในการตรวจจับ แนวทางรับมือ และบทเรียน ตาม [TEMPLATE.md](TEMPLATE.md)
 
-## Case Summary
+## ทักษะที่แสดง
 
-| ID | Tactic | Technique | Sample (repo path) | Verdict | Severity | Report |
-|---|---|---|---|---|---|---|
-| EVTX-001 | Credential Access | T1003.001 LSASS Memory | `Credential Access/sysmon_10_1_memdump_comsvcs_minidump.evtx` | True Positive (technique executed; dump target was `notepad.exe`, not LSASS) | High | [EVTX-001.md](EVTX-001.md) |
-| EVTX-002 | Lateral Movement | T1021.002 SMB/Windows Admin Shares | `Lateral Movement/LM_sysmon_psexec_smb_meterpreter.evtx` | True Positive | Critical | [EVTX-002.md](EVTX-002.md) |
-| EVTX-003 | Persistence | T1098.007 Additional Local or Domain Groups | `Persistence/Network_Service_Guest_added_to_admins_4732.evtx` | True Positive | High | [EVTX-003.md](EVTX-003.md) |
+- วิเคราะห์ Windows event log (Security 4624/4625/4672/4688/4697/4698/4720/4732/1102, System 7045, Sysmon 1/3/8/10/11/13)
+- ตรวจจับด้วยกฎ Sigma ผ่าน Hayabusa (build จาก source) และคัดกรองผล (แยก true positive ออกจาก noise)
+- สร้างไทม์ไลน์ UTC และโยง event เข้าด้วยกัน (ProcessGuid, LogonId, RecordID)
+- ยืนยันผลของเครื่องมือเทียบกับ log ดิบ (XML จาก python-evtx)
+- ถอดรหัส PowerShell payload ที่ถูกซ่อนแบบ static โดยไม่รัน
+- จับคู่กิจกรรมกับ tactic และ technique ของ MITRE ATT&CK
+- เขียนไอเดียการตรวจจับ (Event ID + เงื่อนไขของ field แบบ Sigma)
+- เขียนรายงานเหตุการณ์ให้ทั้งคนสายเทคนิคและไม่ใช่สายเทคนิคอ่านได้ พร้อมแนวทางรับมือ
+- จัดการอย่างปลอดภัย: ตัวอย่างเป็นแค่ event log (ไม่รันมัลแวร์) ถอดรหัส payload แบบ static บันทึก hash หลักฐานด้วย SHA-256 และไม่เก็บไฟล์ตัวอย่างหรือเครื่องมือไว้ใน repo
 
-Key takeaway per case:
-
-- EVTX-001: `IEUser` ran `c:\ProgramData\memdump.vbs`, which via WMI launched `rundll32 comsvcs.dll, MiniDump 4868 C:\Windows\System32\notepad.bin full`; Sysmon 10 shows `GrantedAccess 0x001fffff` on `notepad.exe` with comsvcs/dbgcore in the CallTrace. Hayabusa: 11 detections (3 high, incl. "Process Memory Dump Via Comsvcs.DLL"). Always read `TargetImage`: the LSASS-specific rule correctly stayed silent.
-- EVTX-002: SMB from `10.0.2.19` -> service `hello` with an encoded PowerShell `ImagePath` -> `services.exe` -> `cmd.exe` -> `powershell.exe` as SYSTEM -> outbound `10.0.2.19:4444`; the decoded shellcode embeds the same IP/port, and the service was disabled ~1.2 s later. Hayabusa: 36 detections (11 high); the decisive C2 connection was only informational.
-- EVTX-003: `IEUser` (LogonId `0x27a10f`) added the built-in Guest (RID 501) and NETWORK SERVICE (`S-1-5-20`) to Administrators 74 s apart (4732). Hayabusa: 2 high "User Added To Local Admin Grp". Reading `MemberSid` is what makes it clearly malicious.
-
-## Skills Demonstrated
-
-- Windows event log analysis (Security 4624/4625/4672/4688/4697/4698/4720/4732/1102, System 7045, Sysmon 1/3/8/10/11/13)
-- Sigma-based detection with Hayabusa (built from source) and triaging its output (separating true positives from noise)
-- Timeline reconstruction in UTC and event correlation (ProcessGuid, LogonId, RecordID)
-- Manual verification of tool output against raw logs (python-evtx XML)
-- Static decoding of an obfuscated PowerShell payload without executing it
-- Mapping activity to MITRE ATT&CK tactics and techniques
-- Writing detection ideas (Event ID + field logic, Sigma-style)
-- Incident reporting for technical and non-technical readers, including response recommendations
-- Safe handling: samples are event logs only (no malware executed), payloads decoded statically, evidence hashed with SHA-256, and sample/tool files kept out of the repository
-
-## Folder Contents
+## ไฟล์ใน repo
 
 ```
-evtx-investigations/
-  README.md        <- this file
-  GUIDE-TH.md      <- Thai step-by-step guide (setup, commands, Event ID cheat sheet, checklist)
-  TEMPLATE.md      <- blank report template
-  EVTX-001.md      <- Credential Access report
-  EVTX-002.md      <- Lateral Movement report
-  EVTX-003.md      <- Persistence report
-  screenshots/     <- (add) Event Viewer and Timeline Explorer screenshots
+README.md        <- ไฟล์นี้ (ภาษาไทย)
+README.en.md     <- ฉบับภาษาอังกฤษ
+GUIDE-TH.md      <- คู่มือทีละขั้นตอน (ติดตั้ง, คำสั่ง, ตาราง Event ID, checklist)
+TEMPLATE.md      <- แม่แบบรายงานเปล่า
+EVTX-001.md      <- รายงาน Credential Access
+EVTX-002.md      <- รายงาน Lateral Movement
+EVTX-003.md      <- รายงาน Persistence
 ```
 
-## Disclaimer
+## ข้อสงวนสิทธิ์
 
-The samples are public research data recorded in a lab. All findings in these reports come from my own analysis of those files.
+ตัวอย่างเป็นข้อมูลวิจัยสาธารณะที่บันทึกในแล็บ ผลวิเคราะห์ในรายงานมาจากการวิเคราะห์ไฟล์เหล่านั้นโดยตรง โดยมี AI ช่วย
